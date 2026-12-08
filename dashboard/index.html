@@ -14,16 +14,29 @@
     <p class="lede" id="coverage-line">Reading the sealed snapshot…</p>
     <div class="stats-band" id="stats-band" aria-label="Board totals"></div>
     <p class="source-line" id="source-line"></p>
+    <p class="source-line health-line" id="health-line"></p>
   </div>
 </header>
 
 <main>
+  <section class="panel insights-panel" aria-labelledby="insights-h">
+    <p class="panel-kicker">SIGNALS</p>
+    <div class="board-head">
+      <h2 id="insights-h">What the board is saying</h2>
+      <p class="board-count">computed live from the same rows — select any line to open its protocol</p>
+    </div>
+    <div class="insights-grid" id="insights-grid"></div>
+    <p class="hint">Guardrail-flagged and inactive protocols are never promoted here; they are listed apart, with their numbers, further down.</p>
+  </section>
+
   <section class="panel" id="board-panel" aria-labelledby="board-h">
+    <p class="panel-kicker">THE BOARD</p>
     <div class="board-head">
       <h2 id="board-h">The board</h2>
       <p class="board-count" id="board-count"></p>
     </div>
-    <p class="formula">implied value = TVL × category multiple × growth × maturity × launch factor — the full model is stated below the board</p>
+    <p class="formula">implied value = TVL × category multiple × growth × maturity × launch factor</p>
+    <p class="formula formula-2">composite score = the implied value after the risk discount, tilted by the peer premium, shrunk toward the peer-implied value where the two models diverge — the full method is stated below the board</p>
     <div class="chips" id="chips" role="group" aria-label="Quick filters">
       <button type="button" class="chip active" data-chip="all">All 198</button>
       <button type="button" class="chip" data-chip="watch">House watchlist</button>
@@ -45,12 +58,16 @@
       <label class="check"><input type="checkbox" id="f-watch"> House watchlist only</label>
       <label>Sort <select id="f-sort">
         <option value="rank">Implied value (rank)</option>
+        <option value="composite">Composite score</option>
+        <option value="riskadj">Risk-adjusted value</option>
         <option value="tvl">TVL</option>
         <option value="growth">7-day growth</option>
         <option value="age">Longest tokenless</option>
         <option value="multiple">Category multiple</option>
+        <option value="premium">Peer premium</option>
       </select></label>
       <button type="button" class="reset-btn" id="reset-btn">Reset filters</button>
+      <button type="button" class="reset-btn csv-btn" id="csv-btn">Export CSV</button>
     </div>
     <p class="board-summary" id="board-summary"></p>
     <div class="table-wrap">
@@ -58,20 +75,31 @@
         <thead><tr>
           <th class="num">#</th><th>Protocol</th><th>Category</th><th>Chains</th>
           <th class="num">TVL</th><th class="num">7d</th><th class="num">Tokenless</th>
-          <th class="num">Implied value</th><th class="num">If launched</th>
+          <th class="num">Implied value</th><th class="num">If launched</th><th class="num">vs peers</th><th></th>
         </tr></thead>
         <tbody id="board-body"></tbody>
       </table>
     </div>
-    <p class="hint">Select any row for its model breakdown and farm plan. The bar under each implied value is scaled against the largest value currently shown.</p>
+    <p class="hint">Select any row for its model breakdown, peer comparison and farm plan. The + button pins a protocol to the comparison tray (up to 3). The bar under each implied value is scaled against the largest value currently shown.</p>
+  </section>
+
+  <section class="panel compare-panel" id="compare-panel" hidden aria-labelledby="compare-h">
+    <p class="panel-kicker">COMPARE</p>
+    <div class="board-head">
+      <h2 id="compare-h">Side by side</h2>
+      <p class="board-count" id="compare-note"></p>
+      <button type="button" class="reset-btn compare-clear" id="compare-clear">Clear all</button>
+    </div>
+    <div class="compare-wrap" id="compare-wrap"></div>
   </section>
 
   <section class="panel detail-panel" id="detail" hidden aria-labelledby="detail-h"></section>
 
   <section class="panel charts-panel" aria-labelledby="charts-h">
+    <p class="panel-kicker">THE PICTURE</p>
     <div class="board-head">
       <h2 id="charts-h">The picture</h2>
-      <p class="board-count">where the board's implied value sits, in three cuts</p>
+      <p class="board-count">where the board's implied value sits, in four cuts</p>
     </div>
     <div class="charts-grid">
       <div class="chart-block">
@@ -84,41 +112,120 @@
       </div>
     </div>
     <div class="chart-block dist-block">
-      <h3>How the 198 values spread</h3>
+      <h3>How the values spread</h3>
       <div id="chart-dist"></div>
+    </div>
+    <div class="chart-block dist-block">
+      <h3>TVL against implied value — every protocol</h3>
+      <div id="chart-scatter"></div>
+      <div class="scatter-legend" id="scatter-legend"></div>
+      <p class="hint">Both axes are logarithmic. The dashed line is the board's median price per $1 of TVL: above it, the model prices a protocol richer than the typical row; below it, cheaper. Amber rings are the house watchlist, grey points are inactive, red edges are guardrail-flagged. Select any point to open the protocol.</p>
     </div>
   </section>
 
+  <section class="panel guardrail-panel" aria-labelledby="guardrail-h">
+    <p class="panel-kicker">DO NOT CHASE</p>
+    <div class="board-head">
+      <h2 id="guardrail-h">Extracted by the guardrails</h2>
+      <p class="board-count" id="guardrail-count"></p>
+    </div>
+    <p>These protocols match a manipulation-like pattern in the snapshot's own figures, stated exactly in the method section. They stay on the board at their arithmetic rank — the ranking's shape is fixed — but their composite score is halved, the robustness badge is withheld, and they are never promoted in the signals above. The triggering numbers are shown, not summarised away.</p>
+    <div id="guardrail-list"></div>
+  </section>
+
+  <section class="panel inactive-panel" aria-labelledby="inactive-h">
+    <p class="panel-kicker">SET APART</p>
+    <div class="board-head">
+      <h2 id="inactive-h">Inactive protocols</h2>
+      <p class="board-count" id="inactive-count"></p>
+    </div>
+    <p>Protocols with TVL under $7.5M that did not move in the snapshot's only change window (7-day change missing, or under half a percent either way). They remain ranked and searchable — nothing is silently deleted — but they never serve as peers, they are out of the percentile denominators, and no robustness badge is awarded to them.</p>
+    <div id="inactive-list"></div>
+  </section>
+
   <section class="panel model-panel" aria-labelledby="model-h">
+    <p class="panel-kicker">METHOD</p>
     <h2 id="model-h">How the ranking is made</h2>
     <p>
       A protocol joins the board when the snapshot records <strong>no token for it</strong> — no CoinGecko id, no
       symbol — and it is an independent protocol, not a wrapped, staked or bridged product and not an exchange
-      balance sheet. Its implied value is built only from the snapshot's own figures:
+      balance sheet. Every number below is computed from the sealed snapshot alone; no protocol name is
+      special-cased anywhere in the model.
     </p>
+    <h3 class="method-h">1 · The base model</h3>
     <p class="formula">implied value = TVL × category multiple × growth × maturity × launch factor</p>
     <ul class="model-list">
-      <li><strong>Category multiple</strong> — the median market-cap / TVL ratio of the token-bearing protocols in the same DefiLlama category, computed from this snapshot. A category with fewer than 3 priced peers uses the all-category median (<span id="global-multiple">—</span>). No flat multiple is imposed and no name is special-cased.</li>
-      <li><strong>Growth</strong> — 1 + clamp(7-day TVL change, −50%…+100%) × 0.35. A hot week lifts a value; it never makes one.</li>
-      <li><strong>Maturity</strong> — 0.78 + 0.22 × min(days live with no token, 1460) / 1460. Time survived at size, without a token, is evidence a launch is a decision still to come (unknown listing date: 0.88).</li>
-      <li><strong>Launch factor</strong> — 0.55 + 0.45 × the category's token share (smoothed): categories whose members usually launch score near 1; categories that usually stay tokenless are discounted.</li>
+      <li><strong>Category multiple</strong> — the median market-cap / TVL ratio of the token-bearing protocols in the same DefiLlama category, computed from this snapshot and clamped to 0.02–4. A category with fewer than 3 priced peers uses the all-category median (<span id="global-multiple">—</span>).</li>
+      <li><strong>Growth</strong> — 1 + clamp(7-day TVL change, −50%…+100%) / 100 × 0.35. A hot week lifts a value; it never makes one.</li>
+      <li><strong>Maturity</strong> — 0.78 + 0.22 × min(days live with no token, 1460) / 1460 (unknown listing date: 0.88). Time survived at size, without a token, is evidence a launch is a decision still to come.</li>
+      <li><strong>Launch factor</strong> — 0.55 + 0.45 × the category's smoothed token share, (members with a token + 2) / (category size + 10): categories whose members usually launch score near 1; categories that usually stay tokenless are discounted.</li>
+      <li><strong>Value if launched</strong> — the same product before the launch factor, shown beside every implied value so the size of the launch doubt is always visible.</li>
     </ul>
-    <p>
-      Each protocol's detail view shows its own arithmetic, including the <em>value if launched</em> before the
-      launch factor. Wrapped and exchange products are listed apart at the bottom — a claim on an asset that
-      already trades is not a token that does not exist yet — and protocols already trading are shown at the
-      market's own values, never the model's.
-    </p>
+    <h3 class="method-h">2 · The peer layer — like-for-like comparables</h3>
+    <ul class="model-list">
+      <li><strong>Peer group</strong> — the 8 nearest <em>active</em> protocols in the same category by |log₁₀ TVL| distance, ties broken by slug. A category with fewer than 3 such neighbours is too thin to compare inside, so the group is widened to the nearest by TVL across the whole board and the row is marked <em>board-scoped</em>. Inactive protocols never serve as peers.</li>
+      <li><strong>Peer median ratio</strong> — the median of implied value / TVL across the peer group, leave-one-out: a protocol is never its own comparable.</li>
+      <li><strong>Peer premium</strong> — (own ratio / peer median ratio − 1) × 100. Inside one category the multiple and the launch factor are shared constants, so the premium isolates the growth and maturity differences between similar-sized protocols; it never invents a new price. Up to rounding it equals implied value / peer-implied value − 1.</li>
+      <li><strong>Peer-implied value</strong> — TVL × the peer median ratio: what this TVL would be worth at the peers' median pricing. Ranking the board by it gives the <em>peer-value rank</em>, the relative model's own ordering.</li>
+      <li><strong>Category percentile</strong> — by implied value among the category's active members: 100 × (active members below) / (active members − 1); an inactive protocol is measured against the active set without joining it.</li>
+      <li><strong>Peer z-score</strong> — the z-score of log₁₀ implied value inside the peer group including itself, population standard deviation.</li>
+    </ul>
+    <h3 class="method-h">3 · Risk — a swinging TVL is not worth the same as a steady one</h3>
+    <ul class="model-list">
+      <li>The snapshot carries exactly one change window, so volatility is proxied by that week's swing: <strong>risk discount = 30% × min(1, |7-day change| / 40)</strong>, rounded to 0.1 — a ±40% week takes the full 30%, a ±10% week takes 7.5%. The board's median |7-day change| is <span id="median-swing">—</span>; a protocol with no recorded change is imputed that median rather than rewarded with a zero discount.</li>
+      <li><strong>Risk-adjusted value</strong> = implied value × (1 − risk discount), computed from the rounded discount. The same weekly move that feeds the growth multiplier also feeds this discount: the model pays for momentum with value.</li>
+    </ul>
+    <h3 class="method-h">4 · Confidence — every estimate is a range</h3>
+    <ul class="model-list">
+      <li>Half-width <strong>hw = clamp(46 − 4.5 × (log₁₀ TVL − 5) − 1.25 × peer count, 12, 46)</strong> percent, widened ×1.25 (capped at 50) when the peer group is board-scoped, rounded to 0.1. Grades read off the rounded half-width: <strong>A ≤ 20%, B ≤ 32%, C above</strong>.</li>
+      <li>The published range is implied value × (1 ± hw / 100). Bigger TVL and a fuller peer group tighten the band; nothing else enters it. Treat the point value as the middle of that range, never as a prediction.</li>
+    </ul>
+    <h3 class="method-h">5 · Robustness — the rank has to survive the knobs</h3>
+    <ul class="model-list">
+      <li>Each protocol's rank is recomputed under eight fixed perturbations of the base model's own parameters — no randomness: its category multiple shrunk 20% toward, and pushed 20% away from, the all-category median; the growth weight 0.35 → 0.28 and → 0.42; the maturity span 0.22 → 0.176 and → 0.264; the launch-factor span 0.45 → 0.36 and → 0.54.</li>
+      <li><strong>Robust</strong> means the protocol sits in the top 25 in all nine rankings — the published one plus the eight perturbed ones — and is active and unflagged. Its best and worst ranks across the nine are published with it.</li>
+    </ul>
+    <h3 class="method-h">6 · Reconciliation — when the two models disagree</h3>
+    <ul class="model-list">
+      <li>Divergence Δ = |absolute rank − peer-value rank|. The board's rank stays the absolute one — the ranking's shape is fixed — but the composite score is where the two views are reconciled: <strong>composite = exp((1 − w) × ln(tilted) + w × ln(peer-adjusted))</strong>, where tilted is the risk-adjusted value with the peer-premium tilt (× (1 + 0.25 × clamp(premium, −60%, +60%) / 100)), peer-adjusted is the peer-implied value with the same risk discount, and the shrink weight <strong>w = clamp((Δ − 12) / 88, 0, 0.5)</strong>, rounded to 0.001.</li>
+      <li>When Δ ≥ 25 the disagreement is flagged on the board and in the detail view, with both ranks shown side by side. On this snapshot the 95th percentile of Δ is 14, so the flag marks true disagreement only — it currently fires on <span id="diverge-count">—</span>.</li>
+    </ul>
+    <h3 class="method-h">7 · Lines we do not cross — the guardrails</h3>
+    <ul class="model-list">
+      <li><strong>Speculative spike</strong> — 7-day change ≥ +100% (TVL at least doubled in the only week observed) on a small base: TVL under $25M.</li>
+      <li><strong>Sudden inflow</strong> — 7-day change ≥ +40%, listed at most 180 days ago, and the week's implied inflow (TVL × change / (100 + change)) at least $5M. The snapshot carries no 30-day window, so this pattern is defined from the windows that exist: the 7-day change, the listing age and the inflow size.</li>
+      <li>Beyond either line: the protocol keeps its arithmetic implied value and rank, but its composite score is halved (once, however many lines it crosses), the robustness badge is withheld, and it is extracted into the "do not cross" list above with its triggering numbers.</li>
+    </ul>
+    <h3 class="method-h">8 · Provenance and honest limits</h3>
+    <ul class="model-list">
+      <li>One sealed snapshot: <span id="prov-source">—</span>, as of <span id="prov-asof">—</span>. Of its <span id="prov-total">—</span> protocols, <span id="prov-board">—</span> are ranked here (<span id="prov-active">—</span> active, <span id="prov-inactive">—</span> inactive), <span id="prov-products">—</span> wrapped and exchange products are set aside, and the already-trading set is shown only as calibration. Model <span id="prov-model">—</span>. Figures move only when the snapshot does.</li>
+      <li>TVL is a point-in-time figure and can be gamed, bridged in circles, or double-counted across chains; the multiples are medians of a market that itself moves; the peer layer compares model outputs with model outputs, not with market prices.</li>
+      <li>The snapshot carries <strong>no fee, revenue or income field</strong> for any protocol, so no yield cross-check is applied: no implied value here is ever tested against earnings, because there are no earnings figures in the data to test it against.</li>
+      <li>The watchlist validation below is reported as measured, favourable or not. The layers were not tuned to the watchlist — tuning to it would be overfitting the closest thing to ground truth the snapshot has.</li>
+    </ul>
     <div id="category-table-wrap"></div>
   </section>
 
+  <section class="panel validation-panel" aria-labelledby="validation-h">
+    <p class="panel-kicker">VALIDATION</p>
+    <div class="board-head">
+      <h2 id="validation-h">The watchlist, checked</h2>
+      <p class="board-count">the 40 house-watchlist protocols are the closest thing to ground truth in the snapshot</p>
+    </div>
+    <p>The previous version of this board (v2) ranked by implied value alone. That order is unchanged as the board's absolute rank; what the final model adds is the composite score beside it. Here is how the 40 watchlist protocols — protocols the house already judged near a launch — distribute under each:</p>
+    <div id="validation-wrap"></div>
+    <p class="hint" id="validation-note"></p>
+  </section>
+
   <section class="panel" id="products-panel" aria-labelledby="products-h">
+    <p class="panel-kicker">SET ASIDE</p>
     <h2 id="products-h">Not launch candidates</h2>
     <p id="products-intro"></p>
     <div id="products-list"></div>
   </section>
 
   <section class="panel" id="live-panel" aria-labelledby="live-h">
+    <p class="panel-kicker">CALIBRATION</p>
     <h2 id="live-h">Already trading — the calibration set</h2>
     <p>The snapshot's largest token-bearing protocols at the market's own values. Their market-cap / TVL ratios are what calibrate the board's category multiples; none of them is ranked.</p>
     <div id="live-list"></div>
@@ -126,7 +233,7 @@
 </main>
 
 <footer>
-  <p>Built from one sealed DefiLlama snapshot; figures move only when the snapshot does. Implied values are a model's estimate, not a price, and a farm plan is a starting point for your own research, not financial advice.</p>
+  <p>Built from one sealed DefiLlama snapshot; figures move only when the snapshot does. Implied values are a model's estimate with a stated range, not a price, and a farm plan is a starting point for your own research, not financial advice.</p>
 </footer>
 
 <script src="../data.js"></script>

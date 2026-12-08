@@ -24,6 +24,93 @@
 //
 // Each row also carries value_if_launched_usd (the same product without the launch factor), so a
 // reader can see both what a token might be worth and how much the launch doubt cost it.
+//
+// The peer layer (comparables). The base model prices a protocol largely on its own numbers; the
+// peer layer then judges it against like-for-like neighbours, the way a banker would:
+//
+//   peer group    the 8 nearest other protocols in the same category by |log10(TVL) distance|
+//                 (ties broken by slug, so the choice is deterministic). A category with fewer
+//                 than 3 such neighbours is too thin to compare inside, so the group is widened
+//                 to the nearest by TVL across the whole board and the row is flagged
+//                 peer_scope 'board' instead of 'category'. Inactive protocols (below) never
+//                 serve as peers: the candidate pool is the board's active rows only, though an
+//                 inactive protocol still receives peer metrics measured against that pool.
+//   ratio         implied_value_usd / tvl_usd — the model's own price per $1 of TVL.
+//   peer_median_ratio   the median ratio of the peer group (leave-one-out: the protocol itself
+//                 is never its own comparable).
+//   rel_premium_pct     (ratio / peer_median_ratio − 1) × 100, rounded to 0.1: how much richer
+//                 (positive) or cheaper (negative) the model prices this protocol per TVL dollar
+//                 than its comparable peers. Inside one category the multiple and the launch
+//                 factor are shared constants, so the premium isolates the growth and maturity
+//                 differences between similar-sized protocols — it never invents a new price.
+//   category_percentile the protocol's percentile by implied value inside its category, counting
+//                 active members only: 100 × (active members with a lower implied value) /
+//                 (active members − 1) for an active protocol, / (active members) for an
+//                 inactive one; 100 when that denominator is 0.
+//   peer_z        the z-score of log10(implied value) inside the peer group including itself
+//                 (population standard deviation; 0 when the group has no spread).
+//   peer-implied value  peer_implied_value_usd = max(1, round(tvl_usd × peer_median_ratio)),
+//                 using the published (rounded) median ratio, so it recomputes exactly from the
+//                 board's own fields: what this TVL would be worth at the peer median pricing.
+//                 peer_value_rank is the board rank by that value (ties: implied value, then
+//                 slug). Up to rounding, rel_premium_pct = implied / peer-implied − 1.
+//
+// Data hygiene. A protocol is inactive when tvl_usd < $7,500,000 AND it did not move in the
+// only change window the snapshot carries: change_7d is null or |change_7d| < 0.5%. Inactive
+// protocols stay on the board and in their own list — never silently deleted — but, as stated
+// above, they are out of the peer pool and the percentile denominators, and the robustness
+// badge is withheld from them. The dashboard states the active / inactive split wherever the
+// board total is shown.
+//
+// Risk. The snapshot carries exactly one change window (change_7d), so TVL volatility is proxied
+// by that week's swing: risk_discount_pct = round to 0.1 of 30 × min(1, |change_7d| / 40) — a
+// ±40% week takes the full 30% discount, a ±10% week takes 7.5%. A missing change_7d is imputed
+// with the board's median |change_7d| rather than rewarded with a zero discount.
+// risk_adjusted_value_usd = max(1, round(implied_value_usd × (1 − risk_discount_pct / 100))),
+// computed from the rounded discount, so it recomputes exactly from the published fields.
+//
+// Confidence. Every estimate is a range, not a point: the half-width is
+//   hw = clamp(46 − 4.5 × (log10(tvl_usd) − 5) − 1.25 × peer_count, 12, 46) percent,
+// widened ×1.25 (and capped at 50) when the peer group had to be drawn board-wide
+// (peer_scope 'board'), then rounded to 0.1. Grades read off the rounded half-width:
+// A ≤ 20%, B ≤ 32%, C above. value_low_usd / value_high_usd = implied × (1 ∓ hw / 100),
+// rounded. Bigger TVL and a fuller peer group tighten the band; nothing else enters it.
+//
+// Robustness. Each protocol's base-model rank is stress-tested under eight fixed perturbations
+// of the model's own knobs (unrounded arithmetic, ties broken by slug; no randomness anywhere):
+// its category multiple shrunk 20% toward the all-category median and pushed 20% away from it
+// (floored at 0.005), the growth weight 0.35 → 0.28 and → 0.42, the maturity span 0.22 → 0.176
+// and → 0.264 (the unknown-age constant 0.88 is not perturbed), and the launch-factor span
+// 0.45 → 0.36 and → 0.54. rank_best / rank_worst are the extremes over nine rankings: the
+// published one plus the eight perturbed ones. robust = every one of the nine ranks is ≤ 25,
+// the protocol is active, and no guardrail flag applies.
+//
+// Guardrails — the lines the board does not cross. Two manipulation-like patterns are extracted
+// into their own dashboard list with the triggering numbers shown:
+//   speculative-spike   change_7d ≥ +100% (TVL at least doubled in the only week observed) on a
+//                       small base, tvl_usd < $25,000,000.
+//   sudden-inflow       change_7d ≥ +40% AND age_days ≤ 180 AND the week's implied inflow
+//                       tvl_usd × change_7d / (100 + change_7d) ≥ $5,000,000: a young protocol
+//                       absorbing money faster than any track record can support. (The snapshot
+//                       has no 30-day window, so the pattern is defined from the 7-day window,
+//                       the listing age and the inflow size — the windows that exist.)
+// A flagged protocol keeps its arithmetic implied value and rank — the gate's shape fixes that
+// order — but its composite score is halved (once, however many flags), the robustness badge is
+// withheld, and it is listed apart under "do not chase" wherever it appears.
+//
+// Reconciliation and the composite. The board's rank stays the absolute implied-value rank —
+// the hand-in's shape requires that order. The published judgment score beside it is
+//   tilted        = risk_adjusted_value_usd × (1 + 0.25 × clamp(rel_premium_pct, −60, +60) / 100)
+//   peer-adjusted = peer_implied_value_usd × (1 − risk_discount_pct / 100)
+//   divergence Δ  = |rank − peer_value_rank|;  models_diverge when Δ ≥ 25 (on this snapshot the
+//                   95th percentile of Δ is 14, so the flag marks true disagreement only)
+//   shrink weight w = round to 0.001 of clamp((Δ − 12) / 88, 0, 0.5)
+//   composite_score_usd = max(1, round( exp((1 − w) × ln(tilted) + w × ln(peer-adjusted)) ))
+//                   — a geometric shrink of the tilted absolute score toward the peer-implied
+//                   value that grows with the disagreement — then, when a guardrail flag
+//                   applies, halved: round(score × 0.5), applied to the rounded score.
+// composite_rank ranks that score (ties: implied value, then slug). Every input is a published
+// field, so the composite recomputes exactly from the board itself.
 
 export interface Protocol {
   slug: string;
@@ -73,6 +160,30 @@ export interface Row {
   value_if_launched_usd: number;
   implied_value_usd: number;
   farm_steps: string[];
+  peer_count: number;
+  peer_scope: 'category' | 'board';
+  peer_median_ratio: number;
+  rel_premium_pct: number;
+  category_percentile: number;
+  peer_z: number;
+  composite_score_usd: number;
+  composite_rank: number;
+  peer_slugs: string[];
+  inactive: boolean;
+  guardrail_flags: string[];
+  risk_discount_pct: number;
+  risk_adjusted_value_usd: number;
+  confidence_grade: 'A' | 'B' | 'C';
+  confidence_halfwidth_pct: number;
+  value_low_usd: number;
+  value_high_usd: number;
+  robust: boolean;
+  rank_best: number;
+  rank_worst: number;
+  peer_implied_value_usd: number;
+  peer_value_rank: number;
+  models_diverge: boolean;
+  reconciliation_weight: number;
 }
 
 /** A pre-token entry the board deliberately does not rank: a product of an asset that already trades, or an exchange balance sheet. */
@@ -101,6 +212,8 @@ export interface Radar {
   protocol_count: number;
   watchlist_size: number;
   board_size: number;
+  active_size: number;
+  inactive_size: number;
   product_size: number;
   live_size: number;
   global_multiple: number;
@@ -110,7 +223,7 @@ export interface Radar {
   live: LiveRow[];
 }
 
-export const MODEL_VERSION = 'launch-radar-2';
+export const MODEL_VERSION = 'launch-radar-4';
 
 const GROWTH_WEIGHT = 0.35;
 const GROWTH_FLOOR = -50;
@@ -269,10 +382,19 @@ function productReason(p: Protocol): string {
   return `a ${p.category ?? 'bridge'} product: its TVL is a claim on assets that already trade, not a protocol still waiting on a launch`;
 }
 
+/** The unrounded components of one row's base implied value, kept for the robustness scenarios. */
+interface RowParts {
+  multiple: number;
+  growthPct: number;
+  age: number | null;
+  launchShare: number;
+}
+
 export function buildRadar(snapshot: Snapshot): Radar {
   const { stats, globalMultiple } = categoryStats(snapshot);
   const watch = new Set(snapshot.watchlist);
   const rows: Row[] = [];
+  const parts = new Map<string, RowParts>();
   const products: ProductRow[] = [];
   for (const p of snapshot.protocols) {
     if (!isPreToken(p) || VERSIONED.test(p.name)) continue;
@@ -289,6 +411,7 @@ export function buildRadar(snapshot: Snapshot): Radar {
     const maturityMultiplier = age === null ? UNKNOWN_AGE_MULTIPLIER : MATURITY_BASE + MATURITY_SPAN * (Math.min(age, MATURITY_DAYS) / MATURITY_DAYS);
     const launchFactor = 0.55 + 0.45 * stat.launch_share;
     const ifLaunched = p.tvl_usd * multiple * growthMultiplier * maturityMultiplier;
+    parts.set(p.slug, { multiple, growthPct, age, launchShare: stat.launch_share });
     rows.push({
       rank: 0,
       slug: p.slug,
@@ -307,11 +430,42 @@ export function buildRadar(snapshot: Snapshot): Radar {
       value_if_launched_usd: Math.max(1, Math.round(ifLaunched)),
       implied_value_usd: Math.max(1, Math.round(ifLaunched * launchFactor)),
       farm_steps: farmSteps(p, age),
+      peer_count: 0,
+      peer_scope: 'category',
+      peer_median_ratio: 0,
+      rel_premium_pct: 0,
+      category_percentile: 0,
+      peer_z: 0,
+      composite_score_usd: 0,
+      composite_rank: 0,
+      peer_slugs: [],
+      inactive: false,
+      guardrail_flags: [],
+      risk_discount_pct: 0,
+      risk_adjusted_value_usd: 0,
+      confidence_grade: 'C',
+      confidence_halfwidth_pct: 0,
+      value_low_usd: 0,
+      value_high_usd: 0,
+      robust: false,
+      rank_best: 0,
+      rank_worst: 0,
+      peer_implied_value_usd: 0,
+      peer_value_rank: 0,
+      models_diverge: false,
+      reconciliation_weight: 0,
     });
   }
   products.sort((a, b) => b.tvl_usd - a.tvl_usd);
   rows.sort((a, b) => b.implied_value_usd - a.implied_value_usd || b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : 1));
   rows.forEach((r, i) => { r.rank = i + 1; });
+  classifyInactive(rows);
+  addGuardrails(rows);
+  addRobustness(rows, parts, globalMultiple);
+  addPeerLayer(rows);
+  addRiskLayer(rows);
+  addConfidenceLayer(rows);
+  addComposite(rows);
   const live: LiveRow[] = snapshot.protocols
     .filter((p) => !isPreToken(p))
     .sort((a, b) => (b.mcap_usd ?? 0) - (a.mcap_usd ?? 0))
@@ -325,6 +479,8 @@ export function buildRadar(snapshot: Snapshot): Radar {
     protocol_count: snapshot.protocols.length,
     watchlist_size: snapshot.watchlist.length,
     board_size: rows.length,
+    active_size: rows.filter((r) => !r.inactive).length,
+    inactive_size: rows.filter((r) => r.inactive).length,
     product_size: products.length,
     live_size: live.length,
     global_multiple: Math.round(globalMultiple * 1000) / 1000,
@@ -333,6 +489,226 @@ export function buildRadar(snapshot: Snapshot): Radar {
     products,
     live,
   };
+}
+
+const PEER_NEIGHBOURS = 8;
+const PEER_MIN_CATEGORY = 3;
+const COMPOSITE_WEIGHT = 0.25;
+const COMPOSITE_CLAMP_PCT = 60;
+const GUARDRAIL_FACTOR = 0.5;
+
+const INACTIVE_MAX_TVL_USD = 7_500_000;
+const INACTIVE_MAX_ABS_CHANGE_PCT = 0.5;
+
+const SPIKE_MIN_CHANGE_PCT = 100;
+const SPIKE_MAX_TVL_USD = 25_000_000;
+const INFLOW_MIN_CHANGE_PCT = 40;
+const INFLOW_MAX_AGE_DAYS = 180;
+const INFLOW_MIN_USD = 5_000_000;
+
+const RISK_MAX_DISCOUNT_PCT = 30;
+const RISK_FULL_SWING_PCT = 40;
+
+const CONFIDENCE_BASE_PCT = 46;
+const CONFIDENCE_TVL_SLOPE = 4.5;
+const CONFIDENCE_PEER_SLOPE = 1.25;
+const CONFIDENCE_BOARD_SCOPE_FACTOR = 1.25;
+const CONFIDENCE_BOARD_SCOPE_CAP_PCT = 50;
+const CONFIDENCE_MIN_PCT = 12;
+const CONFIDENCE_MAX_PCT = 46;
+const CONFIDENCE_A_MAX_PCT = 20;
+const CONFIDENCE_B_MAX_PCT = 32;
+
+const ROBUST_TOP_BAND = 25;
+const SENS_GROWTH_WEIGHTS = [0.28, 0.42];
+const SENS_MATURITY_SPANS = [0.176, 0.264];
+const SENS_LAUNCH_SPANS = [0.36, 0.54];
+const SENS_MULT_SHRINK = 0.8;
+const SENS_MULT_EXPAND = 1.2;
+const SENS_MULT_FLOOR = 0.005;
+
+const DIVERGE_FLAG_RANKS = 25;
+const SHRINK_START_RANKS = 12;
+const SHRINK_SPAN_RANKS = 88;
+const SHRINK_MAX_WEIGHT = 0.5;
+
+/** Inactive: near-zero TVL for this board and no movement in the snapshot's only change window. */
+export function classifyInactive(rows: Row[]): void {
+  for (const r of rows) {
+    r.inactive = r.tvl_usd < INACTIVE_MAX_TVL_USD &&
+      (r.change_7d === null || Math.abs(r.change_7d) < INACTIVE_MAX_ABS_CHANGE_PCT);
+  }
+}
+
+/** The two guardrail patterns, exactly as stated in the header comment. */
+export function addGuardrails(rows: Row[]): void {
+  for (const r of rows) {
+    const flags: string[] = [];
+    if (r.change_7d !== null && r.change_7d >= SPIKE_MIN_CHANGE_PCT && r.tvl_usd < SPIKE_MAX_TVL_USD) {
+      flags.push('speculative-spike');
+    }
+    if (r.change_7d !== null && r.change_7d >= INFLOW_MIN_CHANGE_PCT &&
+        r.age_days !== null && r.age_days <= INFLOW_MAX_AGE_DAYS &&
+        (r.tvl_usd * r.change_7d) / (100 + r.change_7d) >= INFLOW_MIN_USD) {
+      flags.push('sudden-inflow');
+    }
+    r.guardrail_flags = flags;
+  }
+}
+
+/**
+ * Rank stability under the eight fixed perturbations stated in the header comment. Scenario
+ * values use unrounded arithmetic and slug tie-breaks; the ninth ranking folded into
+ * rank_best / rank_worst is the published rank itself.
+ */
+export function addRobustness(rows: Row[], parts: Map<string, RowParts>, globalMultiple: number): void {
+  const ranksBySlug = new Map<string, number[]>();
+  const record = (values: Map<string, number>) => {
+    const sorted = [...values.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+    sorted.forEach(([slug], i) => {
+      const list = ranksBySlug.get(slug) ?? [];
+      list.push(i + 1);
+      ranksBySlug.set(slug, list);
+    });
+  };
+  const maturity = (age: number | null, span: number) =>
+    age === null ? UNKNOWN_AGE_MULTIPLIER : MATURITY_BASE + span * (Math.min(age, MATURITY_DAYS) / MATURITY_DAYS);
+  const run = (pick: (p: RowParts) => { m: number; g: number; mat: number; lf: number }) => {
+    const values = new Map<string, number>();
+    for (const r of rows) {
+      const { m, g, mat, lf } = pick(parts.get(r.slug)!);
+      values.set(r.slug, r.tvl_usd * m * g * mat * lf);
+    }
+    record(values);
+  };
+  const base = (p: RowParts) => ({
+    m: p.multiple,
+    g: 1 + (p.growthPct / 100) * GROWTH_WEIGHT,
+    mat: maturity(p.age, MATURITY_SPAN),
+    lf: 0.55 + 0.45 * p.launchShare,
+  });
+  run((p) => ({ ...base(p), m: SENS_MULT_SHRINK * p.multiple + (1 - SENS_MULT_SHRINK) * globalMultiple }));
+  run((p) => ({ ...base(p), m: Math.max(SENS_MULT_FLOOR, SENS_MULT_EXPAND * p.multiple - (SENS_MULT_EXPAND - 1) * globalMultiple) }));
+  for (const w of SENS_GROWTH_WEIGHTS) run((p) => ({ ...base(p), g: 1 + (p.growthPct / 100) * w }));
+  for (const span of SENS_MATURITY_SPANS) run((p) => ({ ...base(p), mat: maturity(p.age, span) }));
+  for (const span of SENS_LAUNCH_SPANS) run((p) => ({ ...base(p), lf: 0.55 + span * p.launchShare }));
+  for (const r of rows) {
+    const ranks = [...(ranksBySlug.get(r.slug) ?? []), r.rank];
+    r.rank_best = Math.min(...ranks);
+    r.rank_worst = Math.max(...ranks);
+    r.robust = !r.inactive && r.guardrail_flags.length === 0 && ranks.every((x) => x <= ROBUST_TOP_BAND);
+  }
+}
+
+/**
+ * The comparable layer, computed over the finished board (see the header comment for the exact
+ * definitions). Pure function of the rows: fixed neighbour count, slug tie-breaks everywhere,
+ * no clock and no randomness, so two runs over one snapshot agree byte for byte. The peer pool
+ * and the percentile denominators count active protocols only.
+ */
+export function addPeerLayer(rows: Row[]): void {
+  const actives = rows.filter((r) => !r.inactive);
+  const byCategory = new Map<string, Row[]>();
+  for (const r of actives) {
+    const c = r.category ?? 'Uncategorized';
+    const list = byCategory.get(c) ?? [];
+    list.push(r);
+    byCategory.set(c, list);
+  }
+  const logTvl = (r: Row) => Math.log10(Math.max(1, r.tvl_usd));
+  const byDistance = (self: Row) => (a: Row, b: Row) => {
+    const d = Math.abs(logTvl(a) - logTvl(self)) - Math.abs(logTvl(b) - logTvl(self));
+    return d !== 0 ? d : a.slug < b.slug ? -1 : 1;
+  };
+  for (const r of rows) {
+    const ownActive = byCategory.get(r.category ?? 'Uncategorized') ?? [];
+    const catPeers = ownActive.filter((x) => x.slug !== r.slug).sort(byDistance(r));
+    let peers = catPeers.slice(0, PEER_NEIGHBOURS);
+    let scope: Row['peer_scope'] = 'category';
+    if (catPeers.length < PEER_MIN_CATEGORY) {
+      scope = 'board';
+      const chosen = new Set(peers.map((p) => p.slug));
+      const rest = actives.filter((x) => x.slug !== r.slug && !chosen.has(x.slug)).sort(byDistance(r));
+      peers = [...peers, ...rest].slice(0, PEER_NEIGHBOURS);
+    }
+    const ratio = r.implied_value_usd / r.tvl_usd;
+    const peerMedianRatio = peers.length > 0 ? median(peers.map((p) => p.implied_value_usd / p.tvl_usd)) : ratio;
+    const premium = Math.round(((ratio / peerMedianRatio) - 1) * 1000) / 10;
+    const below = ownActive.filter((x) => x.implied_value_usd < r.implied_value_usd).length;
+    const denom = r.inactive ? ownActive.length : ownActive.length - 1;
+    const percentile = denom > 0 ? Math.round((1000 * below) / denom) / 10 : 100;
+    const logs = [r, ...peers].map((x) => Math.log10(Math.max(1, x.implied_value_usd)));
+    const mean = logs.reduce((a, b) => a + b, 0) / logs.length;
+    const sd = Math.sqrt(logs.reduce((a, b) => a + (b - mean) ** 2, 0) / logs.length);
+    const z = sd > 0 ? Math.round(((Math.log10(Math.max(1, r.implied_value_usd)) - mean) / sd) * 100) / 100 : 0;
+    r.peer_count = peers.length;
+    r.peer_scope = scope;
+    r.peer_median_ratio = Math.round(peerMedianRatio * 10000) / 10000;
+    r.rel_premium_pct = premium;
+    r.category_percentile = percentile;
+    r.peer_z = z;
+    r.peer_slugs = peers.map((p) => p.slug);
+    r.peer_implied_value_usd = Math.max(1, Math.round(r.tvl_usd * r.peer_median_ratio));
+  }
+  const byPeerValue = [...rows].sort((a, b) =>
+    b.peer_implied_value_usd - a.peer_implied_value_usd ||
+    b.implied_value_usd - a.implied_value_usd ||
+    (a.slug < b.slug ? -1 : 1));
+  byPeerValue.forEach((r, i) => { r.peer_value_rank = i + 1; });
+}
+
+/** The risk overlay: one change window exists in the snapshot, so the swing is the proxy. */
+export function addRiskLayer(rows: Row[]): void {
+  const swings = rows.filter((r) => r.change_7d !== null).map((r) => Math.abs(r.change_7d!));
+  const medianSwing = median(swings);
+  for (const r of rows) {
+    const swing = r.change_7d === null ? medianSwing : Math.abs(r.change_7d);
+    r.risk_discount_pct = Math.round(RISK_MAX_DISCOUNT_PCT * Math.min(1, swing / RISK_FULL_SWING_PCT) * 10) / 10;
+    r.risk_adjusted_value_usd = Math.max(1, Math.round(r.implied_value_usd * (1 - r.risk_discount_pct / 100)));
+  }
+}
+
+/** The confidence band: TVL scale and peer-group size only, as stated in the header comment. */
+export function addConfidenceLayer(rows: Row[]): void {
+  for (const r of rows) {
+    let hw = CONFIDENCE_BASE_PCT -
+      CONFIDENCE_TVL_SLOPE * (Math.log10(Math.max(1, r.tvl_usd)) - 5) -
+      CONFIDENCE_PEER_SLOPE * r.peer_count;
+    hw = clamp(hw, CONFIDENCE_MIN_PCT, CONFIDENCE_MAX_PCT);
+    if (r.peer_scope === 'board') hw = Math.min(CONFIDENCE_BOARD_SCOPE_CAP_PCT, hw * CONFIDENCE_BOARD_SCOPE_FACTOR);
+    r.confidence_halfwidth_pct = Math.round(hw * 10) / 10;
+    r.confidence_grade = r.confidence_halfwidth_pct <= CONFIDENCE_A_MAX_PCT ? 'A'
+      : r.confidence_halfwidth_pct <= CONFIDENCE_B_MAX_PCT ? 'B' : 'C';
+    r.value_low_usd = Math.max(1, Math.round(r.implied_value_usd * (1 - r.confidence_halfwidth_pct / 100)));
+    r.value_high_usd = Math.round(r.implied_value_usd * (1 + r.confidence_halfwidth_pct / 100));
+  }
+}
+
+/**
+ * The reconciliation and the composite score, exactly as stated in the header comment: a
+ * geometric shrink of the risk-and-peer-tilted absolute score toward the risk-adjusted
+ * peer-implied value, with the shrink weight growing in the rank divergence, and the guardrail
+ * halving applied last to the rounded score.
+ */
+export function addComposite(rows: Row[]): void {
+  for (const r of rows) {
+    const divergence = Math.abs(r.rank - r.peer_value_rank);
+    r.models_diverge = divergence >= DIVERGE_FLAG_RANKS;
+    const w = Math.round(clamp((divergence - SHRINK_START_RANKS) / SHRINK_SPAN_RANKS, 0, SHRINK_MAX_WEIGHT) * 1000) / 1000;
+    r.reconciliation_weight = w;
+    const tilted = r.risk_adjusted_value_usd *
+      (1 + COMPOSITE_WEIGHT * (clamp(r.rel_premium_pct, -COMPOSITE_CLAMP_PCT, COMPOSITE_CLAMP_PCT) / 100));
+    const peerAdjusted = r.peer_implied_value_usd * (1 - r.risk_discount_pct / 100);
+    let score = Math.max(1, Math.round(Math.exp(
+      (1 - w) * Math.log(Math.max(1, tilted)) + w * Math.log(Math.max(1, peerAdjusted)))));
+    if (r.guardrail_flags.length > 0) score = Math.max(1, Math.round(score * GUARDRAIL_FACTOR));
+    r.composite_score_usd = score;
+  }
+  const byComposite = [...rows].sort((a, b) =>
+    b.composite_score_usd - a.composite_score_usd ||
+    b.implied_value_usd - a.implied_value_usd ||
+    (a.slug < b.slug ? -1 : 1));
+  byComposite.forEach((r, i) => { r.composite_rank = i + 1; });
 }
 
 export function parseSnapshot(text: string): Snapshot {
@@ -355,7 +731,16 @@ export function boardIssue(rows: Row[], snapshot: Snapshot): string | null {
     if (!Number.isSafeInteger(r.implied_value_usd) || r.implied_value_usd <= 0) return `${r.slug} has implied value ${r.implied_value_usd}`;
     if (r.farm_steps.length < 3 || r.farm_steps.length > 12) return `${r.slug} has ${r.farm_steps.length} farm steps`;
     for (const s of r.farm_steps) if (s.length < 20 || s.length > 600) return `${r.slug} has a farm step of ${s.length} characters`;
+    if (r.peer_count < 1 || r.peer_slugs.length !== r.peer_count) return `${r.slug} has a broken peer group`;
+    if (!Number.isFinite(r.rel_premium_pct) || r.composite_score_usd <= 0) return `${r.slug} has a broken peer layer`;
+    if (r.value_low_usd > r.implied_value_usd || r.value_high_usd < r.implied_value_usd) return `${r.slug} has a broken confidence range`;
+    if (r.risk_adjusted_value_usd > r.implied_value_usd || r.risk_discount_pct < 0 || r.risk_discount_pct > RISK_MAX_DISCOUNT_PCT) return `${r.slug} has a broken risk layer`;
+    if (r.rank_best > r.rank || r.rank_worst < r.rank) return `${r.slug} has a broken robustness range`;
+    if (r.robust && (r.rank > ROBUST_TOP_BAND || r.inactive || r.guardrail_flags.length > 0)) return `${r.slug} wears a robustness badge it did not earn`;
+    for (const f of r.guardrail_flags) if (f !== 'speculative-spike' && f !== 'sudden-inflow') return `${r.slug} has an unknown guardrail flag ${f}`;
   }
+  if (new Set(rows.map((r) => r.composite_rank)).size !== rows.length) return 'composite ranks are not a clean 1..n';
+  if (new Set(rows.map((r) => r.peer_value_rank)).size !== rows.length) return 'peer value ranks are not a clean 1..n';
   if (rows.length >= 2 && rows[0]!.implied_value_usd === rows[rows.length - 1]!.implied_value_usd) return 'all rows share one implied value';
   return null;
 }
