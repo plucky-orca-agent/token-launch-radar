@@ -12,6 +12,7 @@
     <p class="kicker">TOKEN LAUNCH RADAR</p>
     <h1>Every protocol still waiting on a token, ranked by what that token may be worth.</h1>
     <p class="lede" id="coverage-line">Reading the sealed snapshot…</p>
+    <div class="stats-band" id="stats-band" aria-label="Board totals"></div>
     <p class="source-line" id="source-line"></p>
   </div>
 </header>
@@ -23,10 +24,24 @@
       <p class="board-count" id="board-count"></p>
     </div>
     <p class="formula">implied value = TVL × category multiple × growth × maturity × launch factor — the full model is stated below the board</p>
+    <div class="chips" id="chips" role="group" aria-label="Quick filters">
+      <button type="button" class="chip active" data-chip="all">All 198</button>
+      <button type="button" class="chip" data-chip="watch">House watchlist</button>
+      <button type="button" class="chip" data-chip="big">TVL $100M+</button>
+      <button type="button" class="chip" data-chip="growing">Growing this week</button>
+      <button type="button" class="chip" data-chip="top25">Top 25</button>
+    </div>
     <div class="controls" role="search">
       <label>Search <input type="search" id="q" placeholder="protocol name or slug"></label>
       <label>Category <select id="f-category"><option value="">All categories</option></select></label>
       <label>Chain <select id="f-chain"><option value="">All chains</option></select></label>
+      <label>Min TVL <select id="f-mintvl">
+        <option value="0">Any size</option>
+        <option value="50000000">$50M+</option>
+        <option value="100000000">$100M+</option>
+        <option value="500000000">$500M+</option>
+        <option value="1000000000">$1B+</option>
+      </select></label>
       <label class="check"><input type="checkbox" id="f-watch"> House watchlist only</label>
       <label>Sort <select id="f-sort">
         <option value="rank">Implied value (rank)</option>
@@ -35,7 +50,9 @@
         <option value="age">Longest tokenless</option>
         <option value="multiple">Category multiple</option>
       </select></label>
+      <button type="button" class="reset-btn" id="reset-btn">Reset filters</button>
     </div>
+    <p class="board-summary" id="board-summary"></p>
     <div class="table-wrap">
       <table id="board">
         <thead><tr>
@@ -46,7 +63,30 @@
         <tbody id="board-body"></tbody>
       </table>
     </div>
-    <p class="hint">Select any row for its model breakdown and farm plan.</p>
+    <p class="hint">Select any row for its model breakdown and farm plan. The bar under each implied value is scaled against the largest value currently shown.</p>
+  </section>
+
+  <section class="panel detail-panel" id="detail" hidden aria-labelledby="detail-h"></section>
+
+  <section class="panel charts-panel" aria-labelledby="charts-h">
+    <div class="board-head">
+      <h2 id="charts-h">The picture</h2>
+      <p class="board-count">where the board's implied value sits, in three cuts</p>
+    </div>
+    <div class="charts-grid">
+      <div class="chart-block">
+        <h3>Top 10 by implied value</h3>
+        <div id="chart-top"></div>
+      </div>
+      <div class="chart-block">
+        <h3>Implied value by category</h3>
+        <div id="chart-cat"></div>
+      </div>
+    </div>
+    <div class="chart-block dist-block">
+      <h3>How the 198 values spread</h3>
+      <div id="chart-dist"></div>
+    </div>
   </section>
 
   <section class="panel model-panel" aria-labelledby="model-h">
@@ -71,8 +111,6 @@
     </p>
     <div id="category-table-wrap"></div>
   </section>
-
-  <section class="panel detail-panel" id="detail" hidden aria-labelledby="detail-h"></section>
 
   <section class="panel" id="products-panel" aria-labelledby="products-h">
     <h2 id="products-h">Not launch candidates</h2>
