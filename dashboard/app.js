@@ -87,7 +87,7 @@ $('prov-model').textContent = R.model_version;
   const momentum = clean.filter((r) => r.change_7d !== null).sort((a, b) => b.change_7d - a.change_7d).slice(0, 3);
   const richest = [...clean].sort((a, b) => ratio(b) - ratio(a)).slice(0, 3);
   const discount = [...clean].sort((a, b) => a.rel_premium_pct - b.rel_premium_pct).slice(0, 3);
-  const watchTop = R.rows.filter((r) => r.on_watchlist && r.guardrail_flags.length === 0).slice(0, 3);
+  const watchTop = R.rows.filter((r) => r.on_watchlist && !r.inactive && r.guardrail_flags.length === 0).slice(0, 3);
   $('insights-grid').innerHTML =
     card('Momentum — biggest 7-day TVL gains',
       momentum.map((r) => line(r, `<span class="pct-pill pos">${pct(r.change_7d)}</span>`, `TVL ${money(r.tvl_usd)} · #${r.rank} of ${R.board_size}`)).join(''),
@@ -379,7 +379,7 @@ function exportCsv() {
     const s = Array.isArray(v) ? v.join(' | ') : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const text = [cols.join(','), ...visible().map((r) => cols.map((c) => cell(c === 'chains' || c === 'guardrail_flags' ? r[c] : r[c])).join(','))].join('\n') + '\n';
+  const text = [cols.join(','), ...visible().map((r) => cols.map((c) => cell(r[c])).join(','))].join('\n') + '\n';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
   a.download = 'token-launch-radar-board.csv';
@@ -427,7 +427,7 @@ function openDetail(slug, scroll) {
   const peers = r.peer_slugs.map((s) => bySlug.get(s)).filter(Boolean);
   const peersTable = `
     <table class="mini-table peer-table"><thead><tr><th class="num">#</th><th>Peer</th><th class="num">TVL</th><th class="num">7d</th><th class="num">Ratio</th><th class="num">Implied</th><th class="num">vs peers</th></tr></thead><tbody>` +
-    peers.map((p) => `<tr data-open="${esc(p.slug)}"><td class="num">${p.rank}</td><td>${esc(p.name)}${p.slug === r.slug ? '' : ''}</td><td class="num">${money(p.tvl_usd)}</td><td class="num">${pct(p.change_7d)}</td><td class="num">${ratio(p).toFixed(3)}×</td><td class="num">${money(p.implied_value_usd)}</td><td class="num">${signed1(p.rel_premium_pct)}</td></tr>`).join('') +
+    peers.map((p) => `<tr data-open="${esc(p.slug)}"><td class="num">${p.rank}</td><td>${esc(p.name)}</td><td class="num">${money(p.tvl_usd)}</td><td class="num">${pct(p.change_7d)}</td><td class="num">${ratio(p).toFixed(3)}×</td><td class="num">${money(p.implied_value_usd)}</td><td class="num">${signed1(p.rel_premium_pct)}</td></tr>`).join('') +
     `</tbody></table>`;
   const scopeText = r.peer_scope === 'category'
     ? `the ${r.peer_count} nearest by TVL in ${esc(r.category ?? 'Uncategorized')}`

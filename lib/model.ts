@@ -627,9 +627,7 @@ export function addPeerLayer(rows: Row[]): void {
     let scope: Row['peer_scope'] = 'category';
     if (catPeers.length < PEER_MIN_CATEGORY) {
       scope = 'board';
-      const chosen = new Set(peers.map((p) => p.slug));
-      const rest = actives.filter((x) => x.slug !== r.slug && !chosen.has(x.slug)).sort(byDistance(r));
-      peers = [...peers, ...rest].slice(0, PEER_NEIGHBOURS);
+      peers = actives.filter((x) => x.slug !== r.slug).sort(byDistance(r)).slice(0, PEER_NEIGHBOURS);
     }
     const ratio = r.implied_value_usd / r.tvl_usd;
     const peerMedianRatio = peers.length > 0 ? median(peers.map((p) => p.implied_value_usd / p.tvl_usd)) : ratio;
