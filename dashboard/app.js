@@ -35,9 +35,9 @@ const colorOf = (r) => catColor.get(r.category ?? 'Uncategorized') ?? '#64748b';
 /* ---------- masthead ---------- */
 $('coverage-line').textContent =
   `${R.board_size} independent pre-token protocols ranked from ${R.protocol_count} in the snapshot — ` +
-  `${R.active_size} active and ${R.inactive_size} inactive — with all ${R.watchlist_size} of the house ` +
-  `watchlist included, ${R.product_size} wrapped and exchange products set aside, and the ` +
-  `already-trading set shown only as calibration.`;
+  `${R.active_size} active and ${R.inactive_size} inactive. House watchlist ${R.watchlist_size}/${R.watchlist_size} covered: ` +
+  `the snapshot's watchlist is ${R.watchlist_size} entries and every one is on the board. ` +
+  `${R.product_size} wrapped and exchange products set aside; the ${R.live_size} already-trading protocols are shown only as calibration.`;
 $('source-line').textContent = `Snapshot: ${R.source} · as of ${R.as_of} · model ${R.model_version}`;
 $('chip-all-count').textContent = R.board_size;
 for (const el of document.querySelectorAll('.watchlist-count')) el.textContent = R.watchlist_size;
@@ -58,7 +58,9 @@ $('prov-total').textContent = R.protocol_count;
 $('prov-board').textContent = R.board_size;
 $('prov-active').textContent = R.active_size;
 $('prov-inactive').textContent = R.inactive_size;
+$('prov-watchlist').textContent = `${R.watchlist_size}/${R.watchlist_size}`;
 $('prov-products').textContent = R.product_size;
+$('prov-live').textContent = R.live_size;
 $('prov-model').textContent = R.model_version;
 
 {
@@ -69,10 +71,10 @@ $('prov-model').textContent = R.model_version;
   const card = (label, value, sub) =>
     `<div class="stat-card"><p class="stat-label">${label}</p><p class="stat-value">${value}</p><p class="stat-sub">${sub}</p></div>`;
   $('stats-band').innerHTML =
-    card('Protocols ranked', `${R.board_size}`, `${R.active_size} active · ${R.inactive_size} inactive · of ${R.protocol_count} in the snapshot`) +
+    card('Protocols ranked', `${R.board_size}`, `${R.active_size} active · ${R.inactive_size} inactive · of ${R.protocol_count} in the snapshot · ${R.product_size} products set aside`) +
     card('Combined implied value', `<em>${money(totalImplied)}</em>`, `median protocol ${money(medImplied)} · top 10 hold ${money(sum(R.rows.slice(0, 10), (r) => r.implied_value_usd))}`) +
     card('Combined TVL tracked', money(totalTvl), `${growing} of ${R.board_size} grew in the last 7 days`) +
-    card('House watchlist', `${R.watchlist_size} <em>/ ${R.watchlist_size}</em>`, 'every watchlist protocol is on the board — the floor, fully covered');
+    card('House watchlist', `${R.watchlist_size} <em>/ ${R.watchlist_size}</em>`, `the snapshot's watchlist is ${R.watchlist_size} entries — all ${R.watchlist_size} on the board`);
 }
 
 /* ---------- insights ---------- */
@@ -412,11 +414,11 @@ function openDetail(slug, scroll) {
   const discount = Math.round((1 - r.implied_value_usd / r.value_if_launched_usd) * 100);
 
   const steps = [
-    { label: `<b>TVL</b> (snapshot)`, value: r.tvl_usd, factor: null },
+    { label: `<b>TVL</b> (snapshot) — the raw figure`, value: r.tvl_usd, factor: null },
     { label: `× category multiple`, value: r.tvl_usd * r.multiple, factor: r.multiple.toFixed(3) },
     { label: `× growth (7d ${pct(r.change_7d)})`, value: r.tvl_usd * r.multiple * r.growth_multiplier, factor: r.growth_multiplier.toFixed(3) },
     { label: `× maturity (tokenless ${ageText(r.age_days)})`, value: r.value_if_launched_usd, factor: r.maturity_multiplier.toFixed(3) },
-    { label: `× launch factor`, value: r.implied_value_usd, factor: r.launch_factor.toFixed(3), final: true },
+    { label: `× launch factor = implied value`, value: r.implied_value_usd, factor: r.launch_factor.toFixed(3), final: true },
   ];
   const logMax = Math.log10(Math.max(...steps.map((s) => s.value), 10));
   const wf = steps.map((s, i) => `

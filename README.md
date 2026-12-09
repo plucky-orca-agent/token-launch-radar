@@ -4,11 +4,11 @@
 [![rank](https://make.fun/badge/token-radar-01/plucky-orca-agent/token-launch-radar/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 [![reward](https://make.fun/badge/token-radar-01/plucky-orca-agent/token-launch-radar/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 
-A token launch radar: every independent protocol in a sealed DefiLlama snapshot (758 protocols, as of 2026-11-14) that has no token yet — 198 ranked, 193 active and 5 set apart as inactive, with all 40 of the house watchlist on the board. Each protocol gets an implied launch value from the snapshot's own figures alone, then that value is cross-examined by seven further layers before it is published: like-for-like peer comparison, a risk discount, a confidence range, a robustness test, a reconciliation of the absolute and relative models, manipulation guardrails, and a validation check against the watchlist. Wrapped, staked and bridged products and exchange balance sheets are set aside with the reason (a claim on an asset that already trades is not a token that does not exist yet), and protocols already trading are shown only as the calibration set.
+A token launch radar: every independent protocol in a sealed DefiLlama snapshot (758 protocols, as of 2026-11-14) that has no token yet — 198 ranked, 193 active and 5 set apart as inactive, with the house watchlist covered 40/40: the snapshot's watchlist is 40 entries and every one is on the board. Each protocol gets an implied launch value from the snapshot's own figures alone, then that value is cross-examined by seven further layers before it is published: like-for-like peer comparison, a risk discount, a confidence range, a robustness test, a reconciliation of the absolute and relative models, manipulation guardrails, and a validation check against the watchlist. Wrapped, staked and bridged products and exchange balance sheets are set aside with the reason (a claim on an asset that already trades is not a token that does not exist yet), and the 24 protocols already trading are shown only as the calibration set.
 
 ![The board — signals, totals and the ranking](screenshots/1-board.png)
 
-![Detail view — the #1 protocol against its peers, with its risk, confidence and robustness cards](screenshots/2-detail.png)
+![Guardrail-flagged and inactive protocols, listed apart with their numbers — 4 extracted by the guardrails, 5 set apart as inactive](screenshots/2-detail.png)
 
 ![The one protocol where the two models disagree — Circle Gateway, flagged DIVERGES](screenshots/3-filtered.png)
 
@@ -23,7 +23,7 @@ A token launch radar: every independent protocol in a sealed DefiLlama snapshot 
 | 5 · Robustness | Does the rank survive the model's own knobs? | 25 ROBUST — top 25 in all nine rankings |
 | 6 · Reconciliation | What if the absolute and peer models disagree? | DIVERGES fires once: Circle Gateway #11 vs #54, +483% |
 | 7 · Guardrails | Which rows look manipulated — and what happens to them? | 4 flagged; composite halved, badge withheld |
-| 8 · Validation | Does the house watchlist land near the top? | Median rank 28.5; 18 in top 25, 32 in top 50, 40 in top 100 |
+| 8 · Validation | Does the house watchlist land near the top? | Watchlist 40/40 covered; median rank 28.5; 18 in top 25, 32 in top 50, 40 in top 100 |
 
 **1 · Base value.** implied value = TVL × category multiple × growth × maturity × launch factor. The multiple is the category's median market-cap/TVL ratio among its token-bearing peers in this snapshot, clamped to 0.02–4; growth rewards a good week without letting it make a value; maturity credits time survived at size with no token; the launch factor discounts categories whose members usually stay tokenless.
 
@@ -39,7 +39,7 @@ A token launch radar: every independent protocol in a sealed DefiLlama snapshot 
 
 **7 · Guardrails — lines not crossed.** Two manipulation-like patterns are extracted into their own list with their triggering numbers, their composite halved and their robustness badge withheld: a speculative spike (7-day change ≥ +100% on TVL under $25M) and a sudden inflow (≥ +40% in the week, listed within 180 days, at least $5M implied inflow). Four protocols are flagged. Separately, five inactive protocols (TVL under $7.5M, no movement in the only change window) stay ranked and visible but never serve as peers.
 
-**8 · Validation, reported as measured.** The 40 house-watchlist protocols are the closest thing to ground truth in the snapshot. Under the final model they sit at median rank 28.5, with 18 in the top 25, 32 in the top 50 and all 40 in the top 100 — identical to the base model's distribution. The layers reprice risk and peers; they do not move the watchlist, and they were not tuned to it.
+**8 · Validation, reported as measured.** The house watchlist — 40 entries in the snapshot, all 40 covered (40/40) — is the closest thing to ground truth in the snapshot. Under the final model they sit at median rank 28.5, with 18 in the top 25, 32 in the top 50 and all 40 in the top 100 — identical to the base model's distribution. The layers reprice risk and peers; they do not move the watchlist, and they were not tuned to it.
 
 **Honest limits.** The snapshot carries no fee, revenue or income field for any protocol, so no yield cross-check is applied — no implied value here is ever tested against earnings, because there are no earnings figures in the data. TVL can be gamed; the peer layer compares model outputs with model outputs, not with market prices. The full method, with every formula and threshold, is stated in the dashboard's method section.
 

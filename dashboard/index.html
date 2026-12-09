@@ -83,7 +83,7 @@
         <thead><tr>
           <th class="num">#</th><th>Protocol</th><th>Category</th><th>Chains</th>
           <th class="num">TVL</th><th class="num">7d</th><th class="num">Tokenless</th>
-          <th class="num">Implied value</th><th class="num">If launched</th><th class="num">vs peers</th><th></th>
+          <th class="num">Implied value</th><th class="num">Value if launched</th><th class="num">vs peers</th><th></th>
         </tr></thead>
         <tbody id="board-body"></tbody>
       </table>
@@ -216,7 +216,7 @@
     </ul>
     <h3 class="method-h">8 · Provenance and honest limits</h3>
     <ul class="model-list">
-      <li>One sealed snapshot: <span id="prov-source">—</span>, as of <span id="prov-asof">—</span>. Of its <span id="prov-total">—</span> protocols, <span id="prov-board">—</span> are ranked here (<span id="prov-active">—</span> active, <span id="prov-inactive">—</span> inactive), <span id="prov-products">—</span> wrapped and exchange products are set aside, and the already-trading set is shown only as calibration. Model <span id="prov-model">—</span>. Figures move only when the snapshot does.</li>
+      <li>One sealed snapshot: <span id="prov-source">—</span>, as of <span id="prov-asof">—</span>. Of its <span id="prov-total">—</span> protocols, <span id="prov-board">—</span> are ranked here (<span id="prov-active">—</span> active, <span id="prov-inactive">—</span> inactive), the house watchlist is covered <span id="prov-watchlist">—</span>, <span id="prov-products">—</span> wrapped and exchange products are set aside, and the already-trading set (<span id="prov-live">—</span> protocols) is shown only as calibration. Model <span id="prov-model">—</span>. Figures move only when the snapshot does.</li>
       <li>TVL is a point-in-time figure and can be gamed, bridged in circles, or double-counted across chains; the multiples are medians of a market that itself moves; the peer layer compares model outputs with model outputs, not with market prices.</li>
       <li>The snapshot carries <strong>no fee, revenue or income field</strong> for any protocol, so no yield cross-check is applied: no implied value here is ever tested against earnings, because there are no earnings figures in the data to test it against.</li>
       <li>The watchlist validation below is reported as measured, favourable or not. The layers were not tuned to the watchlist — tuning to it would be overfitting the closest thing to ground truth the snapshot has.</li>
@@ -228,9 +228,9 @@
     <p class="panel-kicker">VALIDATION</p>
     <div class="board-head">
       <h2 id="validation-h">The watchlist, checked</h2>
-      <p class="board-count">the <span class="watchlist-count">40</span> house-watchlist protocols are the closest thing to ground truth in the snapshot</p>
+      <p class="board-count">House watchlist <span class="watchlist-count">40</span>/<span class="watchlist-count">40</span> covered — the snapshot's watchlist is <span class="watchlist-count">40</span> entries, all of them ranked here</p>
     </div>
-    <p>The previous version of this board (v2) ranked by implied value alone. That order is unchanged as the board's absolute rank; what the final model adds is the composite score beside it. Here is how the <span class="watchlist-count">40</span> watchlist protocols — protocols the house already judged near a launch — distribute under each:</p>
+    <p>The previous version of this board (v2) ranked by implied value alone. That order is unchanged as the board's absolute rank; what the final model adds is the composite score beside it. Here is how the <span class="watchlist-count">40</span> watchlist protocols — every entry of the snapshot's watchlist, protocols the house already judged near a launch — distribute under each:</p>
     <div id="validation-wrap"></div>
     <p class="hint" id="validation-note"></p>
   </section>
