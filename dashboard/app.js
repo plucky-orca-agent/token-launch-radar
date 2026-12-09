@@ -39,6 +39,8 @@ $('coverage-line').textContent =
   `watchlist included, ${R.product_size} wrapped and exchange products set aside, and the ` +
   `already-trading set shown only as calibration.`;
 $('source-line').textContent = `Snapshot: ${R.source} · as of ${R.as_of} · model ${R.model_version}`;
+$('chip-all-count').textContent = R.board_size;
+for (const el of document.querySelectorAll('.watchlist-count')) el.textContent = R.watchlist_size;
 {
   const robustN = R.rows.filter((r) => r.robust).length;
   const flaggedN = R.rows.filter((r) => r.guardrail_flags.length > 0).length;
@@ -558,7 +560,7 @@ function openDetail(slug, scroll) {
   const after = dist((r) => r.composite_rank);
   const row = (label, a, b) => `<tr><td>${label}</td><td class="num">${a}</td><td class="num">${b}</td></tr>`;
   $('validation-wrap').innerHTML =
-    `<table class="cat-table validation-table"><thead><tr><th>Watchlist distribution (40 protocols)</th><th class="num">v2 — implied value alone</th><th class="num">Final model — composite rank</th></tr></thead><tbody>` +
+    `<table class="cat-table validation-table"><thead><tr><th>Watchlist distribution (${R.watchlist_size} protocols)</th><th class="num">v2 — implied value alone</th><th class="num">Final model — composite rank</th></tr></thead><tbody>` +
     row('Median rank', before.median, after.median) +
     row('Mean rank', before.mean, after.mean) +
     row('In the top 25', before.t25, after.t25) +

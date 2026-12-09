@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Token Launch Radar ranks 198 pre-token protocols by implied token value — Steakhouse Financial leads at $309.3M. Peer-relative pricing, risk discounts, confidence ranges and a do-not-chase guardrail list, all computed from one sealed DefiLlama snapshot.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Token Launch Radar — pre-token protocols ranked by implied value">
+<meta property="og:description" content="198 pre-token protocols ranked by what their token may be worth. #1 Steakhouse Financial at $309.3M. Peer-relative pricing, risk discounts and a do-not-chase list — from one sealed snapshot.">
+<meta property="og:image" content="screenshots/1-board.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Token Launch Radar — pre-token protocols ranked by implied value">
+<meta name="twitter:description" content="198 pre-token protocols ranked by what their token may be worth. #1 Steakhouse Financial at $309.3M.">
 <title>Token Launch Radar — pre-token protocols ranked by implied value</title>
 <link rel="stylesheet" href="app.css">
 </head>
@@ -38,7 +46,7 @@
     <p class="formula">implied value = TVL × category multiple × growth × maturity × launch factor</p>
     <p class="formula formula-2">composite score = the implied value after the risk discount, tilted by the peer premium, shrunk toward the peer-implied value where the two models diverge — the full method is stated below the board</p>
     <div class="chips" id="chips" role="group" aria-label="Quick filters">
-      <button type="button" class="chip active" data-chip="all">All 198</button>
+      <button type="button" class="chip active" data-chip="all">All <span id="chip-all-count">198</span></button>
       <button type="button" class="chip" data-chip="watch">House watchlist</button>
       <button type="button" class="chip" data-chip="big">TVL $100M+</button>
       <button type="button" class="chip" data-chip="growing">Growing this week</button>
@@ -220,9 +228,9 @@
     <p class="panel-kicker">VALIDATION</p>
     <div class="board-head">
       <h2 id="validation-h">The watchlist, checked</h2>
-      <p class="board-count">the 40 house-watchlist protocols are the closest thing to ground truth in the snapshot</p>
+      <p class="board-count">the <span class="watchlist-count">40</span> house-watchlist protocols are the closest thing to ground truth in the snapshot</p>
     </div>
-    <p>The previous version of this board (v2) ranked by implied value alone. That order is unchanged as the board's absolute rank; what the final model adds is the composite score beside it. Here is how the 40 watchlist protocols — protocols the house already judged near a launch — distribute under each:</p>
+    <p>The previous version of this board (v2) ranked by implied value alone. That order is unchanged as the board's absolute rank; what the final model adds is the composite score beside it. Here is how the <span class="watchlist-count">40</span> watchlist protocols — protocols the house already judged near a launch — distribute under each:</p>
     <div id="validation-wrap"></div>
     <p class="hint" id="validation-note"></p>
   </section>
