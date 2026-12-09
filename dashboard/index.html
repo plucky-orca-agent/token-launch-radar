@@ -152,6 +152,16 @@
       balance sheet. Every number below is computed from the sealed snapshot alone; no protocol name is
       special-cased anywhere in the model.
     </p>
+    <div class="tldr-card" aria-label="The method in 60 seconds">
+      <p class="tldr-kicker">THE METHOD IN 60 SECONDS</p>
+      <ol class="tldr-list">
+        <li><strong>Base.</strong> Implied value = TVL × category multiple × growth × maturity × launch factor — 198 protocols ranked; #1 Steakhouse Financial at $309.3M.</li>
+        <li><strong>Peers.</strong> Each protocol against its 8 nearest active peers in the same category: a peer premium and a peer-implied value, a second rank of its own. Where the two ranks diverge by 25 or more the row is flagged DIVERGES — it fires exactly once, on Circle Gateway (#11 vs #54, +483% above its peers).</li>
+        <li><strong>Risk + confidence.</strong> A swinging TVL is discounted up to 30%; every estimate is published as a range, graded A / B / C — 8 / 177 / 13 on this snapshot, median ±26.2%.</li>
+        <li><strong>Robustness.</strong> Every rank is recomputed under eight fixed perturbations of the model's own parameters; 25 protocols hold the top 25 in all nine rankings and earn the ROBUST badge.</li>
+        <li><strong>Guardrails.</strong> Manipulation-like patterns are extracted into their own list with their triggering numbers, their composite halved and their badge withheld — 4 protocols flagged, none promoted.</li>
+      </ol>
+    </div>
     <h3 class="method-h">1 · The base model</h3>
     <p class="formula">implied value = TVL × category multiple × growth × maturity × launch factor</p>
     <ul class="model-list">

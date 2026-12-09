@@ -14,6 +14,17 @@ A token launch radar: every independent protocol in a sealed DefiLlama snapshot 
 
 ## The model (launch-radar-4)
 
+| Layer | Question it answers | Headline stat |
+| --- | --- | --- |
+| 1 · Base value | What is this TVL worth if a token launches? | 198 ranked; #1 Steakhouse Financial, $309.3M |
+| 2 · Peer layer | What would the same TVL be worth at its peers' pricing? | 8 nearest active peers per protocol; peer premium and peer-implied value |
+| 3 · Risk | How much is a swinging TVL discounted? | Up to 30%; board median weekly swing ±5.3% |
+| 4 · Confidence | How wide is the range around each estimate? | Grades A 8 / B 177 / C 13; median ±26.2% |
+| 5 · Robustness | Does the rank survive the model's own knobs? | 25 ROBUST — top 25 in all nine rankings |
+| 6 · Reconciliation | What if the absolute and peer models disagree? | DIVERGES fires once: Circle Gateway #11 vs #54, +483% |
+| 7 · Guardrails | Which rows look manipulated — and what happens to them? | 4 flagged; composite halved, badge withheld |
+| 8 · Validation | Does the house watchlist land near the top? | Median rank 28.5; 18 in top 25, 32 in top 50, 40 in top 100 |
+
 **1 · Base value.** implied value = TVL × category multiple × growth × maturity × launch factor. The multiple is the category's median market-cap/TVL ratio among its token-bearing peers in this snapshot, clamped to 0.02–4; growth rewards a good week without letting it make a value; maturity credits time survived at size with no token; the launch factor discounts categories whose members usually stay tokenless.
 
 **2 · Peer layer — like-for-like, not like-for-anything.** Each protocol is compared with the 8 nearest active protocols in its category by TVL (widened board-wide when the category is too thin, and marked as such): a peer median ratio, a peer premium, a category percentile, a z-score, and a peer-implied value — what the same TVL would be worth at the peers' median pricing.

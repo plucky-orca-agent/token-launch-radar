@@ -91,6 +91,11 @@ strong { color: #fff; }
 }
 .formula-2 { color: var(--cyan); border-color: #1d4356; font-size: 12.5px; margin-top: 0; }
 .method-h { color: var(--text); font-size: 14.5px; letter-spacing: 0.02em; text-transform: none; margin: 20px 0 8px; }
+.tldr-card { background: var(--panel-2); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 10px; padding: 14px 18px 8px; margin: 14px 0 4px; }
+.tldr-kicker { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.3em; color: var(--accent); margin: 0 0 10px; }
+.tldr-list { margin: 0; padding-left: 20px; }
+.tldr-list li { margin: 0 0 8px; }
+.tldr-list li::marker { color: var(--accent); font-weight: 700; }
 .model-list { margin: 0 0 10px; padding-left: 20px; }
 .model-list li { margin: 0 0 6px; }
 .hint { color: var(--faint); font-size: 12.5px; margin: 10px 0 0; }
